@@ -13,7 +13,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => DokumentasiProvider(),
+      create: (_) => DokumentasiProvider()..muatDariPenyimpanan(),
       child: MaterialApp(
         title: 'Dokumentasi Lapangan',
         debugShowCheckedModeBanner: false,

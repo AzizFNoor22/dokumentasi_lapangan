@@ -2,7 +2,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/foto_dokumentasi.dart';
 import '../providers/dokumentasi_provider.dart';
 import '../utils/izin_perangkat.dart';
 
@@ -127,13 +126,14 @@ class _KameraPreviewScreenState extends State<KameraPreviewScreen> {
     try {
       final XFile hasil = await controller.takePicture();
       if (!mounted) return;
-      context.read<DokumentasiProvider>().tambahFoto(
-        FotoDokumentasi.dariPath(hasil.path),
-      );
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Foto berhasil disimpan ke galeri')),
-      );
-      Navigator.of(context).pop();
+      final provider = context.read<DokumentasiProvider>();
+      final berhasil = await provider.tambahFotoDariCache(hasil.path);
+      if (!mounted) return;
+      final pesan = berhasil
+          ? 'Foto tersimpan permanen.'
+          : (provider.pesanError ?? 'Gagal menyimpan foto.');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
+      if (berhasil) Navigator.of(context).pop();
     } on CameraException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

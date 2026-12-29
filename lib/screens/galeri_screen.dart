@@ -6,6 +6,7 @@ import '../providers/dokumentasi_provider.dart';
 import '../utils/izin_perangkat.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/foto_card.dart';
+import 'daftar_berkas_screen.dart';
 import 'detail_foto_screen.dart';
 import 'kamera_preview_screen.dart';
 
@@ -97,6 +98,20 @@ class _GaleriScreenState extends State<GaleriScreen> {
               title: const Text('Dokumentasi Lapangan'),
               backgroundColor: Colors.deepPurple,
               foregroundColor: Colors.white,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.folder_open),
+                  tooltip: 'Daftar Berkas',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const DaftarBerkasScreen(),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
       body: Consumer<DokumentasiProvider>(
         builder: (context, provider, child) {
@@ -301,7 +316,7 @@ class _GaleriScreenState extends State<GaleriScreen> {
   void _bukaDetail(BuildContext context, FotoDokumentasi foto) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => DetailFotoScreen(foto: foto, pathFoto: foto.pathFoto),
+        builder: (_) => DetailFotoScreen(foto: foto, pathFoto: foto.pathTampil),
       ),
     );
   }
@@ -550,11 +565,12 @@ class _GaleriScreenState extends State<GaleriScreen> {
       return;
     }
     final provider = context.read<DokumentasiProvider>();
-    if (dariKamera) {
-      await provider.tambahDariKamera();
-    } else {
-      await provider.tambahDariGaleri();
-    }
+    final berhasil = await provider.ambilDanSimpanFoto(dariKamera: dariKamera);
+    if (!context.mounted) return;
+    final pesan = berhasil
+        ? 'Foto tersimpan permanen.'
+        : (provider.pesanError ?? 'Pengambilan foto dibatalkan.');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
   }
 
   Future<void> _tampilkanDialogPengaturan(BuildContext context) async {

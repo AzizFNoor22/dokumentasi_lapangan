@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 
 import '../models/foto_dokumentasi.dart';
 import '../providers/dokumentasi_provider.dart';
+import '../utils/format_ukuran.dart';
+import '../utils/izin_perangkat.dart';
 
 /// Layar detail satu foto dokumentasi.
 class DetailFotoScreen extends StatefulWidget {
@@ -23,6 +25,7 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
   final TransformationController _controller = TransformationController();
   bool _sudahDiperbesar = false;
   bool _tampilkanWatermark = true;
+  bool _sedangEkspor = false;
   @override
   void dispose() {
     _controller.dispose();
@@ -42,6 +45,63 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
     setState(() {
       _tampilkanWatermark = !_tampilkanWatermark;
     });
+  }
+
+  Future<void> _eksporKeGaleri(FotoDokumentasi foto) async {
+    if (_sedangEkspor) return;
+    setState(() => _sedangEkspor = true);
+    try {
+      final status = await mintaIzinGaleri();
+      if (!mounted) return;
+      if (status == StatusIzin.ditolak) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Izin foto ditolak. Berikan izin media untuk mengekspor foto.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (status == StatusIzin.ditolakPermanen) {
+        final buka = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Izin Diperlukan'),
+            content: const Text(
+              'Izin media/foto ditolak permanen. Aktifkan izin melalui '
+              'Pengaturan aplikasi untuk mengekspor foto ke galeri publik.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Nanti'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Buka Pengaturan'),
+              ),
+            ],
+          ),
+        );
+        if (buka ?? false) await bukaPengaturanAplikasi();
+        return;
+      }
+
+      final provider = context.read<DokumentasiProvider>();
+      final berhasil = await provider.eksporFotoKeGaleri(foto);
+      if (!mounted) return;
+      final pesan = berhasil
+          ? 'Foto berhasil diekspor ke galeri publik.'
+          : (provider.pesanError ?? 'Gagal mengekspor foto ke galeri.');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(pesan)));
+    } finally {
+      if (mounted) {
+        setState(() => _sedangEkspor = false);
+      }
+    }
   }
 
   String _formatWaktu(DateTime waktu) {
@@ -64,6 +124,20 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
         backgroundColor: Colors.deepPurple,
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            onPressed: _sedangEkspor ? null : () => _eksporKeGaleri(foto),
+            tooltip: 'Ekspor ke Galeri Publik',
+            icon: _sedangEkspor
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.save_alt),
+          ),
           IconButton(
             onPressed: _alihWatermark,
             tooltip: _tampilkanWatermark
@@ -95,7 +169,7 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) {
                         return const Center(
-                          child: Icon(Icons.broken_image, size: 64),
+                          child: Text('Berkas foto tidak ditemukan di penyimpanan.'),
                         );
                       },
                     ),
@@ -148,16 +222,29 @@ class _DetailFotoScreenState extends State<DetailFotoScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (foto.keterangan.isNotEmpty) ...[
+                  Text(foto.keterangan),
+                  const SizedBox(height: 4),
+                ],
                 Text(
                   foto.judul,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
-                Text('Diambil pada ${_formatWaktu(foto.waktuAmbil)}'),
-                const SizedBox(height: 4),
-                const Text(
-                  'Cubit (pinch) atau ketuk dua kali untuk '
-                  'memperbesar foto.',
+                Text('Diambil: ${formatTanggal(foto.waktuAmbil)}'),
+                if (foto.ukuranAsli != null &&
+                    foto.ukuranTersimpan != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Ukuran: ${formatUkuran(foto.ukuranTersimpan!)} '
+                    '(sebelum kompres: ${formatUkuran(foto.ukuranAsli!)})',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Text(
+                  'Path: $pathFoto',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),

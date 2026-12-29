@@ -42,7 +42,7 @@ class FotoCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   Image.file(
-                    File(foto.pathFoto),
+                    File(foto.pathTampil),
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) {
                       return const Center(
